@@ -1,25 +1,30 @@
 package com.example.ui
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.firebase.BhajanTrack
+import com.example.data.firebase.JapMalaProgress
+import com.example.data.firebase.PathshalaLesson
+import com.example.data.firebase.QuizQuestion
+import com.example.data.firebase.QuizStats
+import com.example.data.firebase.SpiritualReel
+import com.example.data.firebase.SuvicharItem
+import com.example.data.firebase.TambolaTerm
 import com.example.data.local.AppSettingsPrefs
-import com.example.data.local.BhajanEntity
-import com.example.data.local.JapMalaPrefs
-import com.example.data.local.PathshalaLessonEntity
-import com.example.data.local.QuizPrefs
-import com.example.data.local.QuizQuestionEntity
-import com.example.data.local.ReelEntity
-import com.example.data.local.SuvicharEntity
-import com.example.data.local.TambolaTermEntity
+import com.example.data.local.SeedData
 import com.example.data.repository.JinVaniRepository
 import com.example.util.PanchangCalculator
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -35,9 +40,9 @@ enum class TambolaPrize(val label: String) {
 }
 
 data class TambolaUiState(
-    val calledTermIds: List<Int> = emptyList(),
-    val markedTermIds: Set<Int> = emptySet(),
-    val currentCall: TambolaTermEntity? = null,
+    val calledTermIds: List<String> = emptyList(),
+    val markedTermIds: Set<String> = emptySet(),
+    val currentCall: TambolaTerm? = null,
     val autoCallEnabled: Boolean = false,
     val voiceEnabled: Boolean = true,
     val wonPrizes: Set<TambolaPrize> = emptySet(),
@@ -52,49 +57,104 @@ data class QuizSessionState(
 )
 
 class JinVaniViewModel(
-    private val repository: JinVaniRepository
+    private val repository: JinVaniRepository,
+    private val currentUserId: String
 ) : ViewModel() {
 
-    val suvicharList: StateFlow<List<SuvicharEntity>> = repository.suvicharList
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private val _statusBanner = MutableStateFlow<String?>(null)
+    val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
-    val lessonsList: StateFlow<List<PathshalaLessonEntity>> = repository.lessonsList
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private val _isAdmin = MutableStateFlow(false)
+    val isAdmin: StateFlow<Boolean> = _isAdmin.asStateFlow()
 
-    val bhajansList: StateFlow<List<BhajanEntity>> = repository.bhajansList
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private fun <T> Flow<T>.safeStateIn(fallback: T, label: String): StateFlow<T> =
+        this.catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val rootError = firestoreError ?: error
+            Log.w(TAG, "Stream error observing $label", rootError)
+            _statusBanner.value = rootError.message ?: "Unable to sync $label"
+            emit(fallback)
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = fallback
+        )
 
-    val reelsList: StateFlow<List<ReelEntity>> = repository.reelsList
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    // Raw cloud collections
+    private val cloudSuvichar: StateFlow<List<SuvicharItem>> =
+        repository.observeSuvichar(currentUserId).safeStateIn(emptyList(), "suvichar")
+    private val cloudLessons: StateFlow<List<PathshalaLesson>> =
+        repository.observeLessons(currentUserId).safeStateIn(emptyList(), "pathshala_lessons")
+    private val cloudBhajans: StateFlow<List<BhajanTrack>> =
+        repository.observeBhajans(currentUserId).safeStateIn(emptyList(), "bhajans")
+    private val cloudReels: StateFlow<List<SpiritualReel>> =
+        repository.observeReels(currentUserId).safeStateIn(emptyList(), "reels")
+    private val cloudQuiz: StateFlow<List<QuizQuestion>> =
+        repository.observeQuizQuestions(currentUserId).safeStateIn(emptyList(), "quiz_questions")
+    private val cloudTambola: StateFlow<List<TambolaTerm>> =
+        repository.observeTambolaTerms(currentUserId).safeStateIn(emptyList(), "tambola_terms")
 
-    val quizQuestionsList: StateFlow<List<QuizQuestionEntity>> = repository.quizQuestionsList
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    // Display lists seamlessly fall back to built-in SeedData when cloud collections are not yet seeded
+    val suvicharList: StateFlow<List<SuvicharItem>> = cloudSuvichar
+        .map { if (it.isEmpty()) SeedData.suvicharList else it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedData.suvicharList)
 
-    val tambolaTermsList: StateFlow<List<TambolaTermEntity>> = repository.tambolaTermsList
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val lessonsList: StateFlow<List<PathshalaLesson>> = cloudLessons
+        .map { if (it.isEmpty()) SeedData.lessonsList else it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedData.lessonsList)
 
-    val japMalaPrefs: StateFlow<JapMalaPrefs> = repository.japMalaPrefs
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), JapMalaPrefs())
+    val bhajansList: StateFlow<List<BhajanTrack>> = cloudBhajans
+        .map { if (it.isEmpty()) SeedData.bhajansList else it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedData.bhajansList)
 
-    val quizPrefs: StateFlow<QuizPrefs> = repository.quizPrefs
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), QuizPrefs())
+    val reelsList: StateFlow<List<SpiritualReel>> = cloudReels
+        .map { if (it.isEmpty()) SeedData.reelsList else it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedData.reelsList)
+
+    val quizQuestionsList: StateFlow<List<QuizQuestion>> = cloudQuiz
+        .map { if (it.isEmpty()) SeedData.quizQuestionsList else it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedData.quizQuestionsList)
+
+    val tambolaTermsList: StateFlow<List<TambolaTerm>> = cloudTambola
+        .map { if (it.isEmpty()) SeedData.tambolaTermsList else it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedData.tambolaTermsList)
+
+    // User-scoped cloud progress
+    val japMalaProgress: StateFlow<JapMalaProgress> =
+        repository.observeJapMala(currentUserId)
+            .safeStateIn(JapMalaProgress(userId = currentUserId), "jap_mala")
+
+    val quizStats: StateFlow<QuizStats> =
+        repository.observeQuizStats(currentUserId)
+            .safeStateIn(QuizStats(userId = currentUserId), "quiz_stats")
+
+    val bookmarkedLessonIds: StateFlow<Set<String>> =
+        repository.observeBookmarkIds(currentUserId)
+            .safeStateIn(emptySet(), "bookmarks")
+
+    val likedReelIds: StateFlow<Set<String>> =
+        repository.observeLikedReelIds(currentUserId)
+            .safeStateIn(emptySet(), "liked_reels")
 
     val appSettingsPrefs: StateFlow<AppSettingsPrefs> = repository.appSettingsPrefs
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettingsPrefs())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), AppSettingsPrefs())
 
     private val todaySeed: Long = PanchangCalculator.todayEpochDay()
 
-    val dailySuvichar: StateFlow<SuvicharEntity?> = suvicharList.map { list ->
+    val dailySuvichar: StateFlow<SuvicharItem?> = suvicharList.map { list ->
         if (list.isEmpty()) null else list[(todaySeed % list.size).toInt().let { if (it < 0) 0 else it }]
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedData.suvicharList.firstOrNull())
 
-    val dailyQuizQuestions: StateFlow<List<QuizQuestionEntity>> = quizQuestionsList.map { all ->
+    val dailyQuizQuestions: StateFlow<List<QuizQuestion>> = quizQuestionsList.map { all ->
         if (all.size <= 5) all else all.shuffled(Random(todaySeed)).take(5)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedData.quizQuestionsList.take(5))
 
-    val dailyTambolaTicket: StateFlow<List<TambolaTermEntity>> = tambolaTermsList.map { all ->
+    val dailyTambolaTicket: StateFlow<List<TambolaTerm>> = tambolaTermsList.map { all ->
         if (all.size <= 15) all else all.shuffled(Random(todaySeed * 31L + 7L)).take(15)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedData.tambolaTermsList.take(15))
 
     private val _quizSession = MutableStateFlow(QuizSessionState())
     val quizSession: StateFlow<QuizSessionState> = _quizSession.asStateFlow()
@@ -106,45 +166,136 @@ class JinVaniViewModel(
 
     init {
         viewModelScope.launch {
-            repository.ensureSeeded()
+            val admin = repository.checkIsAdmin(currentUserId)
+            _isAdmin.value = admin
+            if (admin) {
+                repository.seedDefaultContentIfEmpty()
+            }
         }
     }
 
-    // --- Jap Mala ---
-    fun onBeadTapped(onFeedback: (completedMala: Boolean) -> Unit) {
-        val willComplete = japMalaPrefs.value.beadCount + 1 >= 108
+    fun clearStatusBanner() {
+        _statusBanner.value = null
+    }
+
+    fun seedCloudDatabase() {
         viewModelScope.launch {
-            repository.incrementBead()
+            repository.seedDefaultContentIfEmpty()
+                .onSuccess { count ->
+                    _statusBanner.value = if (count > 0) {
+                        "Synced $count spiritual items to Cloud Firestore."
+                    } else {
+                        "Cloud Firestore collections are already populated."
+                    }
+                }
+                .onFailure { e ->
+                    _statusBanner.value = e.localizedMessage ?: "Failed to seed cloud content"
+                }
         }
+    }
+
+    // --- Jap Mala (Synced to Cloud Firestore) ---
+    fun onBeadTapped(onFeedback: (completedMala: Boolean) -> Unit) {
+        val current = japMalaProgress.value
+        val docExists = current.id.isNotBlank() && current.createdAt != null
+        val willComplete = current.beadCount + 1L >= 108L
+        val nextBead = if (willComplete) 0L else current.beadCount + 1L
+        val nextMalas = if (willComplete) current.malasCompleted + 1L else current.malasCompleted
         onFeedback(willComplete)
+        viewModelScope.launch {
+            repository.saveJapMalaState(
+                userId = currentUserId,
+                beadCount = nextBead,
+                malasCompleted = nextMalas,
+                selectedMantraIndex = current.selectedMantraIndex,
+                soundEnabled = current.soundEnabled,
+                vibrateEnabled = current.vibrateEnabled,
+                docExists = docExists
+            ).onFailure { _statusBanner.value = it.localizedMessage }
+        }
     }
 
     fun resetBeadCount(resetMalas: Boolean = false) {
-        viewModelScope.launch { repository.resetBeadCount(resetMalas) }
-    }
-
-    fun selectMantra(index: Int) {
-        viewModelScope.launch { repository.selectMantra(index) }
-    }
-
-    fun toggleJapSound() {
-        viewModelScope.launch { repository.toggleSound() }
-    }
-
-    fun toggleJapVibrate() {
-        viewModelScope.launch { repository.toggleVibrate() }
-    }
-
-    // --- Pathshala ---
-    fun toggleBookmarkLesson(lesson: PathshalaLessonEntity) {
+        val current = japMalaProgress.value
+        val docExists = current.id.isNotBlank() && current.createdAt != null
         viewModelScope.launch {
-            repository.saveLesson(lesson.copy(isBookmarked = !lesson.isBookmarked))
+            repository.saveJapMalaState(
+                userId = currentUserId,
+                beadCount = 0L,
+                malasCompleted = if (resetMalas) 0L else current.malasCompleted,
+                selectedMantraIndex = current.selectedMantraIndex,
+                soundEnabled = current.soundEnabled,
+                vibrateEnabled = current.vibrateEnabled,
+                docExists = docExists
+            ).onFailure { _statusBanner.value = it.localizedMessage }
         }
     }
 
-    // --- Reels ---
-    fun toggleLikeReel(reel: ReelEntity) {
-        viewModelScope.launch { repository.toggleLikeReel(reel) }
+    fun selectMantra(index: Int) {
+        val current = japMalaProgress.value
+        val docExists = current.id.isNotBlank() && current.createdAt != null
+        viewModelScope.launch {
+            repository.saveJapMalaState(
+                userId = currentUserId,
+                beadCount = current.beadCount,
+                malasCompleted = current.malasCompleted,
+                selectedMantraIndex = index.toLong(),
+                soundEnabled = current.soundEnabled,
+                vibrateEnabled = current.vibrateEnabled,
+                docExists = docExists
+            ).onFailure { _statusBanner.value = it.localizedMessage }
+        }
+    }
+
+    fun toggleJapSound() {
+        val current = japMalaProgress.value
+        val docExists = current.id.isNotBlank() && current.createdAt != null
+        viewModelScope.launch {
+            repository.saveJapMalaState(
+                userId = currentUserId,
+                beadCount = current.beadCount,
+                malasCompleted = current.malasCompleted,
+                selectedMantraIndex = current.selectedMantraIndex,
+                soundEnabled = !current.soundEnabled,
+                vibrateEnabled = current.vibrateEnabled,
+                docExists = docExists
+            ).onFailure { _statusBanner.value = it.localizedMessage }
+        }
+    }
+
+    fun toggleJapVibrate() {
+        val current = japMalaProgress.value
+        val docExists = current.id.isNotBlank() && current.createdAt != null
+        viewModelScope.launch {
+            repository.saveJapMalaState(
+                userId = currentUserId,
+                beadCount = current.beadCount,
+                malasCompleted = current.malasCompleted,
+                selectedMantraIndex = current.selectedMantraIndex,
+                soundEnabled = current.soundEnabled,
+                vibrateEnabled = !current.vibrateEnabled,
+                docExists = docExists
+            ).onFailure { _statusBanner.value = it.localizedMessage }
+        }
+    }
+
+    // --- Pathshala Bookmarks ---
+    fun toggleBookmarkLesson(lesson: PathshalaLesson) {
+        val already = lesson.id in bookmarkedLessonIds.value
+        viewModelScope.launch {
+            repository.toggleLessonBookmark(currentUserId, lesson.id, already)
+                .onFailure { _statusBanner.value = it.localizedMessage }
+        }
+    }
+
+    // --- Reels Likes ---
+    fun toggleLikeReel(reel: SpiritualReel) {
+        val already = reel.id in likedReelIds.value
+        val isCloudDoc = cloudReels.value.any { it.id == reel.id }
+        viewModelScope.launch {
+            repository.toggleReelLike(currentUserId, reel, already, isCloudDoc)
+                .onFailure { _statusBanner.value = it.localizedMessage }
+        }
     }
 
     // --- Quiz ---
@@ -152,7 +303,7 @@ class JinVaniViewModel(
         val current = _quizSession.value
         val questions = dailyQuizQuestions.value
         if (current.selectedOption != null || current.currentIndex >= questions.size) return
-        val isCorrect = questions[current.currentIndex].correctIndex == optionIndex
+        val isCorrect = questions[current.currentIndex].correctIndex.toInt() == optionIndex
         _quizSession.update {
             it.copy(
                 selectedOption = optionIndex,
@@ -166,8 +317,21 @@ class JinVaniViewModel(
         val questions = dailyQuizQuestions.value
         if (current.currentIndex + 1 >= questions.size) {
             _quizSession.update { it.copy(isFinished = true) }
+            val stats = quizStats.value
+            val docExists = stats.id.isNotBlank() && stats.createdAt != null
+            val newStreak = when {
+                stats.lastCompletedEpochDay == todaySeed -> stats.streakCount.coerceAtLeast(1L)
+                stats.lastCompletedEpochDay == todaySeed - 1L -> stats.streakCount + 1L
+                else -> 1L
+            }
             viewModelScope.launch {
-                repository.recordQuizCompletion(todaySeed, current.score)
+                repository.saveQuizStats(
+                    userId = currentUserId,
+                    streakCount = newStreak,
+                    lastCompletedEpochDay = todaySeed,
+                    lastScore = current.score.toLong(),
+                    docExists = docExists
+                ).onFailure { _statusBanner.value = it.localizedMessage }
             }
         } else {
             _quizSession.update {
@@ -181,7 +345,7 @@ class JinVaniViewModel(
     }
 
     // --- Tambola ---
-    fun callNextTambolaTerm(onSpeak: (TambolaTermEntity) -> Unit) {
+    fun callNextTambolaTerm(onSpeak: (TambolaTerm) -> Unit) {
         val pool = tambolaTermsList.value
         if (pool.isEmpty()) return
         val called = _tambolaState.value.calledTermIds.toSet()
@@ -206,7 +370,7 @@ class JinVaniViewModel(
         }
     }
 
-    fun toggleTambolaAuto(onSpeak: (TambolaTermEntity) -> Unit) {
+    fun toggleTambolaAuto(onSpeak: (TambolaTerm) -> Unit) {
         val enable = !_tambolaState.value.autoCallEnabled
         if (enable) {
             _tambolaState.update { it.copy(autoCallEnabled = true) }
@@ -234,7 +398,7 @@ class JinVaniViewModel(
         _tambolaState.update { it.copy(voiceEnabled = !it.voiceEnabled) }
     }
 
-    fun tapTambolaCell(term: TambolaTermEntity) {
+    fun tapTambolaCell(term: TambolaTerm) {
         val state = _tambolaState.value
         if (term.id !in state.calledTermIds) {
             _tambolaState.update {
@@ -270,23 +434,13 @@ class JinVaniViewModel(
 
     fun resetTambolaGame() {
         stopTambolaAuto()
-        _tambolaState.update {
-            TambolaUiState(voiceEnabled = it.voiceEnabled)
-        }
+        _tambolaState.update { TambolaUiState(voiceEnabled = it.voiceEnabled) }
     }
 
-    fun clearTambolaAnnouncement() {
-        _tambolaState.update { it.copy(announcement = null) }
-    }
-
-    private fun detectPrizes(
-        ticket: List<TambolaTermEntity>,
-        marked: Set<Int>
-    ): Set<TambolaPrize> {
+    private fun detectPrizes(ticket: List<TambolaTerm>, marked: Set<String>): Set<TambolaPrize> {
         if (ticket.size < 15) return emptySet()
         val won = mutableSetOf<TambolaPrize>()
-        val ticketMarkedCount = ticket.count { it.id in marked }
-        if (ticketMarkedCount >= 5) won += TambolaPrize.EARLY_5
+        if (ticket.count { it.id in marked } >= 5) won += TambolaPrize.EARLY_5
         val row0 = ticket.subList(0, 5).all { it.id in marked }
         val row1 = ticket.subList(5, 10).all { it.id in marked }
         val row2 = ticket.subList(10, 15).all { it.id in marked }
@@ -306,57 +460,95 @@ class JinVaniViewModel(
         viewModelScope.launch { repository.setTtsRate(rate) }
     }
 
-    fun setAdminPin(pin: String) {
-        viewModelScope.launch { repository.setAdminPin(pin) }
+    // --- Admin Cloud CRUD ---
+    fun saveSuvichar(item: SuvicharItem) {
+        val isUpdate = item.id.isNotBlank() && cloudSuvichar.value.any { it.id == item.id }
+        viewModelScope.launch {
+            repository.saveSuvichar(item, isUpdate)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to save Suvichar" }
+        }
     }
 
-    // --- Admin CRUD ---
-    fun saveSuvichar(item: SuvicharEntity) {
-        viewModelScope.launch { repository.saveSuvichar(item) }
+    fun deleteSuvichar(item: SuvicharItem) {
+        viewModelScope.launch {
+            repository.deleteSuvichar(item.id)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to delete Suvichar" }
+        }
     }
 
-    fun deleteSuvichar(item: SuvicharEntity) {
-        viewModelScope.launch { repository.deleteSuvichar(item) }
+    fun saveLesson(item: PathshalaLesson) {
+        val isUpdate = item.id.isNotBlank() && cloudLessons.value.any { it.id == item.id }
+        viewModelScope.launch {
+            repository.saveLesson(item, isUpdate)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to save lesson" }
+        }
     }
 
-    fun saveLesson(item: PathshalaLessonEntity) {
-        viewModelScope.launch { repository.saveLesson(item) }
+    fun deleteLesson(item: PathshalaLesson) {
+        viewModelScope.launch {
+            repository.deleteLesson(item.id)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to delete lesson" }
+        }
     }
 
-    fun deleteLesson(item: PathshalaLessonEntity) {
-        viewModelScope.launch { repository.deleteLesson(item) }
+    fun saveBhajan(item: BhajanTrack) {
+        val isUpdate = item.id.isNotBlank() && cloudBhajans.value.any { it.id == item.id }
+        viewModelScope.launch {
+            repository.saveBhajan(item, isUpdate)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to save bhajan" }
+        }
     }
 
-    fun saveBhajan(item: BhajanEntity) {
-        viewModelScope.launch { repository.saveBhajan(item) }
+    fun deleteBhajan(item: BhajanTrack) {
+        viewModelScope.launch {
+            repository.deleteBhajan(item.id)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to delete bhajan" }
+        }
     }
 
-    fun deleteBhajan(item: BhajanEntity) {
-        viewModelScope.launch { repository.deleteBhajan(item) }
+    fun saveReel(item: SpiritualReel) {
+        val isUpdate = item.id.isNotBlank() && cloudReels.value.any { it.id == item.id }
+        viewModelScope.launch {
+            repository.saveReel(item, isUpdate)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to save reel" }
+        }
     }
 
-    fun saveReel(item: ReelEntity) {
-        viewModelScope.launch { repository.saveReel(item) }
+    fun deleteReel(item: SpiritualReel) {
+        viewModelScope.launch {
+            repository.deleteReel(item.id)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to delete reel" }
+        }
     }
 
-    fun deleteReel(item: ReelEntity) {
-        viewModelScope.launch { repository.deleteReel(item) }
+    fun saveQuizQuestion(item: QuizQuestion) {
+        val isUpdate = item.id.isNotBlank() && cloudQuiz.value.any { it.id == item.id }
+        viewModelScope.launch {
+            repository.saveQuizQuestion(item, isUpdate)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to save question" }
+        }
     }
 
-    fun saveQuizQuestion(item: QuizQuestionEntity) {
-        viewModelScope.launch { repository.saveQuizQuestion(item) }
+    fun deleteQuizQuestion(item: QuizQuestion) {
+        viewModelScope.launch {
+            repository.deleteQuizQuestion(item.id)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to delete question" }
+        }
     }
 
-    fun deleteQuizQuestion(item: QuizQuestionEntity) {
-        viewModelScope.launch { repository.deleteQuizQuestion(item) }
+    fun saveTambolaTerm(item: TambolaTerm) {
+        val isUpdate = item.id.isNotBlank() && cloudTambola.value.any { it.id == item.id }
+        viewModelScope.launch {
+            repository.saveTambolaTerm(item, isUpdate)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to save term" }
+        }
     }
 
-    fun saveTambolaTerm(item: TambolaTermEntity) {
-        viewModelScope.launch { repository.saveTambolaTerm(item) }
-    }
-
-    fun deleteTambolaTerm(item: TambolaTermEntity) {
-        viewModelScope.launch { repository.deleteTambolaTerm(item) }
+    fun deleteTambolaTerm(item: TambolaTerm) {
+        viewModelScope.launch {
+            repository.deleteTambolaTerm(item.id)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to delete term" }
+        }
     }
 
     override fun onCleared() {
@@ -364,10 +556,7 @@ class JinVaniViewModel(
         tambolaAutoJob?.cancel()
     }
 
-    class Factory(private val repository: JinVaniRepository) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return JinVaniViewModel(repository) as T
-        }
+    private companion object {
+        const val TAG = "JinVaniVM"
     }
 }

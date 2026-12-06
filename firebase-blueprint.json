@@ -1,0 +1,220 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized admin user record granting write access to shared Jin Vani content collections.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "Admin email address" },
+        "role": { "type": "string", "enum": ["admin"], "description": "Admin role marker" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "UserJapMalaProgress": {
+      "title": "UserJapMalaProgress",
+      "description": "Per-user synced Jap Mala bead count, completed malas, mantra selection, and feedback preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "beadCount": { "type": "integer", "description": "Current count in active mala (0-107)" },
+        "malasCompleted": { "type": "integer", "description": "Total completed 108-bead malas" },
+        "selectedMantraIndex": { "type": "integer", "description": "Selected mantra index" },
+        "soundEnabled": { "type": "boolean", "description": "Play bead tick sound" },
+        "vibrateEnabled": { "type": "boolean", "description": "Vibrate on bead tap" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "beadCount", "malasCompleted", "selectedMantraIndex", "soundEnabled", "vibrateEnabled", "createdAt", "updatedAt"]
+    },
+    "UserQuizStats": {
+      "title": "UserQuizStats",
+      "description": "Per-user Daily Quiz streak and latest daily score.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "streakCount": { "type": "integer", "description": "Consecutive quiz completion days" },
+        "lastCompletedEpochDay": { "type": "integer", "description": "Last completed day key" },
+        "lastScore": { "type": "integer", "description": "Latest quiz score" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "streakCount", "lastCompletedEpochDay", "lastScore", "createdAt", "updatedAt"]
+    },
+    "UserBookmark": {
+      "title": "UserBookmark",
+      "description": "Per-user bookmarked Pathshala lesson reference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "lessonId": { "type": "string", "description": "Bookmarked lesson document ID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "lessonId", "createdAt"]
+    },
+    "UserReelLike": {
+      "title": "UserReelLike",
+      "description": "Per-user liked reel record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "reelId": { "type": "string", "description": "Liked reel document ID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "reelId", "createdAt"]
+    },
+    "Suvichar": {
+      "title": "Suvichar",
+      "description": "Bilingual daily Jain inspirational quote managed by Admins.",
+      "type": "object",
+      "properties": {
+        "hindiText": { "type": "string", "description": "Hindi/Sanskrit quote text" },
+        "englishText": { "type": "string", "description": "English translation" },
+        "author": { "type": "string", "description": "Author or scripture attribution" },
+        "published": { "type": "boolean", "description": "Visibility flag for signed-in learners" },
+        "createdBy": { "type": "string", "description": "Admin UID who created the record" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" }
+      },
+      "required": ["hindiText", "englishText", "author", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "PathshalaLesson": {
+      "title": "PathshalaLesson",
+      "description": "Categorized bilingual Jain Pathshala lesson.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "enum": ["Tattva", "Tirthankaras", "Vrat", "Granth", "Stories", "Glossary"] },
+        "titleEn": { "type": "string" },
+        "titleHi": { "type": "string" },
+        "shloka": { "type": "string" },
+        "summary": { "type": "string" },
+        "content": { "type": "string" },
+        "readMinutes": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "titleEn", "titleHi", "shloka", "summary", "content", "readMinutes", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Bhajan": {
+      "title": "Bhajan",
+      "description": "Sacred Jain devotional recitation or audio track.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "titleHi": { "type": "string" },
+        "artist": { "type": "string" },
+        "durationSeconds": { "type": "integer" },
+        "audioUri": { "type": "string" },
+        "lyricsHi": { "type": "string" },
+        "lyricsEn": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "titleHi", "artist", "durationSeconds", "audioUri", "lyricsHi", "lyricsEn", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Reel": {
+      "title": "Reel",
+      "description": "Short spiritual Jain reflection or video reel.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "titleHi": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "caption": { "type": "string" },
+        "themeIndex": { "type": "integer" },
+        "videoUri": { "type": "string" },
+        "likesCount": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "titleHi", "subtitle", "caption", "themeIndex", "videoUri", "likesCount", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "QuizQuestion": {
+      "title": "QuizQuestion",
+      "description": "Multiple-choice bilingual Jain quiz question.",
+      "type": "object",
+      "properties": {
+        "questionEn": { "type": "string" },
+        "questionHi": { "type": "string" },
+        "optionA": { "type": "string" },
+        "optionB": { "type": "string" },
+        "optionC": { "type": "string" },
+        "optionD": { "type": "string" },
+        "correctIndex": { "type": "integer" },
+        "explanation": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["questionEn", "questionHi", "optionA", "optionB", "optionC", "optionD", "correctIndex", "explanation", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "TambolaTerm": {
+      "title": "TambolaTerm",
+      "description": "Jain concept term used for daily rotating Tambola tickets and calls.",
+      "type": "object",
+      "properties": {
+        "term": { "type": "string" },
+        "termHi": { "type": "string" },
+        "meaning": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["term", "termHi", "meaning", "published", "createdBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role directory"
+    },
+    "/users/{userId}/jap_mala/{docId}": {
+      "schema": { "$ref": "#/entities/UserJapMalaProgress" },
+      "description": "Per-user Jap Mala progress document"
+    },
+    "/users/{userId}/quiz_stats/{docId}": {
+      "schema": { "$ref": "#/entities/UserQuizStats" },
+      "description": "Per-user Daily Quiz streak stats"
+    },
+    "/users/{userId}/bookmarks/{lessonId}": {
+      "schema": { "$ref": "#/entities/UserBookmark" },
+      "description": "Per-user bookmarked Pathshala lessons"
+    },
+    "/users/{userId}/liked_reels/{reelId}": {
+      "schema": { "$ref": "#/entities/UserReelLike" },
+      "description": "Per-user liked spiritual reels"
+    },
+    "/suvichar/{suvicharId}": {
+      "schema": { "$ref": "#/entities/Suvichar" },
+      "description": "Daily Suvichar quotes collection"
+    },
+    "/pathshala_lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/PathshalaLesson" },
+      "description": "Pathshala Jain knowledge lessons"
+    },
+    "/bhajans/{bhajanId}": {
+      "schema": { "$ref": "#/entities/Bhajan" },
+      "description": "Bhakti & Bhajan devotional tracks"
+    },
+    "/reels/{reelId}": {
+      "schema": { "$ref": "#/entities/Reel" },
+      "description": "Spiritual short reels"
+    },
+    "/quiz_questions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuizQuestion" },
+      "description": "Daily Quiz question bank"
+    },
+    "/tambola_terms/{termId}": {
+      "schema": { "$ref": "#/entities/TambolaTerm" },
+      "description": "Jain Tambola terms pool"
+    }
+  }
+}

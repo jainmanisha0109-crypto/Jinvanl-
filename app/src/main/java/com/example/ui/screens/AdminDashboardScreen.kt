@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
@@ -43,12 +44,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.local.BhajanEntity
-import com.example.data.local.PathshalaLessonEntity
-import com.example.data.local.QuizQuestionEntity
-import com.example.data.local.ReelEntity
-import com.example.data.local.SuvicharEntity
-import com.example.data.local.TambolaTermEntity
+import com.example.data.firebase.BhajanTrack
+import com.example.data.firebase.PathshalaLesson
+import com.example.data.firebase.QuizQuestion
+import com.example.data.firebase.SpiritualReel
+import com.example.data.firebase.SuvicharItem
+import com.example.data.firebase.TambolaTerm
 import com.example.ui.components.SaffronGradientBrush
 import com.example.ui.theme.CardWhite
 import com.example.ui.theme.CormorantGaramondFamily
@@ -70,47 +71,48 @@ private enum class AdminSection(val label: String) {
 
 @Composable
 fun AdminDashboardScreen(
-    suvicharList: List<SuvicharEntity>,
-    lessonsList: List<PathshalaLessonEntity>,
-    bhajansList: List<BhajanEntity>,
-    reelsList: List<ReelEntity>,
-    quizList: List<QuizQuestionEntity>,
-    tambolaList: List<TambolaTermEntity>,
+    suvicharList: List<SuvicharItem>,
+    lessonsList: List<PathshalaLesson>,
+    bhajansList: List<BhajanTrack>,
+    reelsList: List<SpiritualReel>,
+    quizList: List<QuizQuestion>,
+    tambolaList: List<TambolaTerm>,
     onBack: () -> Unit,
-    onSaveSuvichar: (SuvicharEntity) -> Unit,
-    onDeleteSuvichar: (SuvicharEntity) -> Unit,
-    onSaveLesson: (PathshalaLessonEntity) -> Unit,
-    onDeleteLesson: (PathshalaLessonEntity) -> Unit,
-    onSaveBhajan: (BhajanEntity) -> Unit,
-    onDeleteBhajan: (BhajanEntity) -> Unit,
-    onSaveReel: (ReelEntity) -> Unit,
-    onDeleteReel: (ReelEntity) -> Unit,
-    onSaveQuiz: (QuizQuestionEntity) -> Unit,
-    onDeleteQuiz: (QuizQuestionEntity) -> Unit,
-    onSaveTambola: (TambolaTermEntity) -> Unit,
-    onDeleteTambola: (TambolaTermEntity) -> Unit,
+    onSeedCloud: () -> Unit,
+    onSaveSuvichar: (SuvicharItem) -> Unit,
+    onDeleteSuvichar: (SuvicharItem) -> Unit,
+    onSaveLesson: (PathshalaLesson) -> Unit,
+    onDeleteLesson: (PathshalaLesson) -> Unit,
+    onSaveBhajan: (BhajanTrack) -> Unit,
+    onDeleteBhajan: (BhajanTrack) -> Unit,
+    onSaveReel: (SpiritualReel) -> Unit,
+    onDeleteReel: (SpiritualReel) -> Unit,
+    onSaveQuiz: (QuizQuestion) -> Unit,
+    onDeleteQuiz: (QuizQuestion) -> Unit,
+    onSaveTambola: (TambolaTerm) -> Unit,
+    onDeleteTambola: (TambolaTerm) -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
 
     var activeSection by remember { mutableStateOf(AdminSection.SUVICHAR) }
 
-    var editingSuvichar by remember { mutableStateOf<SuvicharEntity?>(null) }
+    var editingSuvichar by remember { mutableStateOf<SuvicharItem?>(null) }
     var showSuvicharDialog by remember { mutableStateOf(false) }
 
-    var editingLesson by remember { mutableStateOf<PathshalaLessonEntity?>(null) }
+    var editingLesson by remember { mutableStateOf<PathshalaLesson?>(null) }
     var showLessonDialog by remember { mutableStateOf(false) }
 
-    var editingBhajan by remember { mutableStateOf<BhajanEntity?>(null) }
+    var editingBhajan by remember { mutableStateOf<BhajanTrack?>(null) }
     var showBhajanDialog by remember { mutableStateOf(false) }
 
-    var editingReel by remember { mutableStateOf<ReelEntity?>(null) }
+    var editingReel by remember { mutableStateOf<SpiritualReel?>(null) }
     var showReelDialog by remember { mutableStateOf(false) }
 
-    var editingQuiz by remember { mutableStateOf<QuizQuestionEntity?>(null) }
+    var editingQuiz by remember { mutableStateOf<QuizQuestion?>(null) }
     var showQuizDialog by remember { mutableStateOf(false) }
 
-    var editingTambola by remember { mutableStateOf<TambolaTermEntity?>(null) }
+    var editingTambola by remember { mutableStateOf<TambolaTerm?>(null) }
     var showTambolaDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -149,29 +151,51 @@ fun AdminDashboardScreen(
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(SaffronGradientBrush)
-                    .clickable {
-                        when (activeSection) {
-                            AdminSection.SUVICHAR -> { editingSuvichar = null; showSuvicharDialog = true }
-                            AdminSection.PATHSHALA -> { editingLesson = null; showLessonDialog = true }
-                            AdminSection.BHAKTI -> { editingBhajan = null; showBhajanDialog = true }
-                            AdminSection.REELS -> { editingReel = null; showReelDialog = true }
-                            AdminSection.QUIZ -> { editingQuiz = null; showQuizDialog = true }
-                            AdminSection.TAMBOLA -> { editingTambola = null; showTambolaDialog = true }
-                        }
-                    }
-                    .padding(horizontal = 14.dp, vertical = 9.dp)
-                    .testTag("admin_add_button")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                Surface(
+                    shape = CircleShape,
+                    color = CardWhite,
+                    border = BorderStroke(1.dp, WarmBorder)
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Add", tint = Color.White, modifier = Modifier.size(18.dp))
-                    Text("Add New", fontFamily = NunitoFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                    IconButton(
+                        onClick = onSeedCloud,
+                        modifier = Modifier.testTag("admin_seed_cloud_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CloudUpload,
+                            contentDescription = "Sync default seed data to Cloud Firestore",
+                            tint = SaffronPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(SaffronGradientBrush)
+                        .clickable {
+                            when (activeSection) {
+                                AdminSection.SUVICHAR -> { editingSuvichar = null; showSuvicharDialog = true }
+                                AdminSection.PATHSHALA -> { editingLesson = null; showLessonDialog = true }
+                                AdminSection.BHAKTI -> { editingBhajan = null; showBhajanDialog = true }
+                                AdminSection.REELS -> { editingReel = null; showReelDialog = true }
+                                AdminSection.QUIZ -> { editingQuiz = null; showQuizDialog = true }
+                                AdminSection.TAMBOLA -> { editingTambola = null; showTambolaDialog = true }
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
+                        .testTag("admin_add_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Add", tint = Color.White, modifier = Modifier.size(18.dp))
+                        Text("Add New", fontFamily = NunitoFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                    }
                 }
             }
         }
@@ -245,7 +269,7 @@ fun AdminDashboardScreen(
                 AdminSection.QUIZ -> items(quizList, key = { it.id }) { item ->
                     AdminItemRow(
                         title = item.questionEn,
-                        subtitle = "Correct: ${listOf(item.optionA, item.optionB, item.optionC, item.optionD).getOrElse(item.correctIndex) { "" }}",
+                        subtitle = "Correct: ${listOf(item.optionA, item.optionB, item.optionC, item.optionD).getOrElse(item.correctIndex.toInt()) { "" }}",
                         onEdit = { editingQuiz = item; showQuizDialog = true },
                         onDelete = { onDeleteQuiz(item) }
                     )

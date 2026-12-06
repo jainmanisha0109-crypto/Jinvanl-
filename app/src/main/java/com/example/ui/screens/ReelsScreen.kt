@@ -54,7 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.example.data.local.ReelEntity
+import com.example.data.firebase.SpiritualReel
 import com.example.ui.components.SacredCard
 import com.example.ui.theme.CormorantGaramondFamily
 import com.example.ui.theme.InkMuted
@@ -74,12 +74,13 @@ private val reelPalettes = listOf(
 
 @Composable
 fun ReelsScreen(
-    reels: List<ReelEntity>,
+    reels: List<SpiritualReel>,
+    likedReelIds: Set<String>,
     showHindi: Boolean,
     activeSpeechTag: String?,
-    onToggleLike: (ReelEntity) -> Unit,
-    onListenReel: (ReelEntity) -> Unit,
-    onShareReel: (ReelEntity) -> Unit,
+    onToggleLike: (SpiritualReel) -> Unit,
+    onListenReel: (SpiritualReel) -> Unit,
+    onShareReel: (SpiritualReel) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (reels.isEmpty()) {
@@ -141,11 +142,13 @@ fun ReelsScreen(
             .testTag("reels_vertical_pager")
     ) { page ->
         val reel = reels[page]
-        val palette = reelPalettes[reel.themeIndex.mod(reelPalettes.size)]
+        val palette = reelPalettes[reel.themeIndex.toInt().mod(reelPalettes.size)]
         val isSpeakingThis = activeSpeechTag == "reel_${reel.id}"
+        val isLiked = reel.id in likedReelIds
 
         ReelPageCard(
             reel = reel,
+            isLiked = isLiked,
             pageIndex = page,
             totalPages = reels.size,
             palette = palette,
@@ -160,7 +163,8 @@ fun ReelsScreen(
 
 @Composable
 private fun ReelPageCard(
-    reel: ReelEntity,
+    reel: SpiritualReel,
+    isLiked: Boolean,
     pageIndex: Int,
     totalPages: Int,
     palette: List<Color>,
@@ -333,9 +337,9 @@ private fun ReelPageCard(
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             ReelActionCircle(
-                icon = if (reel.isLiked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                icon = if (isLiked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                 label = reel.likesCount.toString(),
-                tint = if (reel.isLiked) Color(0xFFFF6B6B) else Color.White,
+                tint = if (isLiked) Color(0xFFFF6B6B) else Color.White,
                 onClick = onToggleLike,
                 testTag = "reel_like_${reel.id}"
             )

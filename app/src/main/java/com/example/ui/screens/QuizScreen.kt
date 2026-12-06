@@ -42,8 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.local.QuizPrefs
-import com.example.data.local.QuizQuestionEntity
+import com.example.data.firebase.QuizQuestion
+import com.example.data.firebase.QuizStats
 import com.example.ui.QuizSessionState
 import com.example.ui.components.SacredCard
 import com.example.ui.components.SacredTitlePill
@@ -67,9 +67,9 @@ import com.example.ui.theme.WarmBorder
 
 @Composable
 fun QuizScreen(
-    questions: List<QuizQuestionEntity>,
+    questions: List<QuizQuestion>,
     session: QuizSessionState,
-    quizPrefs: QuizPrefs,
+    quizPrefs: QuizStats,
     showHindi: Boolean,
     onSelectOption: (Int) -> Unit,
     onNextQuestion: () -> Unit,
@@ -162,7 +162,7 @@ fun QuizScreen(
             QuizCompletionCard(
                 score = session.score,
                 total = questions.size,
-                streak = quizPrefs.streakCount.coerceAtLeast(1),
+                streak = quizPrefs.streakCount.toInt().coerceAtLeast(1),
                 onRestart = onRestart
             )
             return
@@ -235,7 +235,7 @@ fun QuizScreen(
                 options.forEachIndexed { idx, optionText ->
                     val answered = session.selectedOption != null
                     val isSelected = session.selectedOption == idx
-                    val isCorrect = currentQ.correctIndex == idx
+                    val isCorrect = currentQ.correctIndex.toInt() == idx
 
                     val bgColor = when {
                         !answered -> SoftCreamTile

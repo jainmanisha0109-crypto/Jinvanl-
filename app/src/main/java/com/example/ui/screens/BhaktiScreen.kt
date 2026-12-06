@@ -56,7 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.local.BhajanEntity
+import com.example.data.firebase.BhajanTrack
 import com.example.ui.components.SacredCard
 import com.example.ui.components.SacredTitlePill
 import com.example.ui.components.SaffronGradientBrush
@@ -78,7 +78,7 @@ import java.util.Locale
 
 @Composable
 fun BhaktiScreen(
-    bhajans: List<BhajanEntity>,
+    bhajans: List<BhajanTrack>,
     showHindi: Boolean,
     feedback: DevotionalFeedback,
     modifier: Modifier = Modifier
@@ -113,10 +113,10 @@ fun BhaktiScreen(
     val safeIndex = if (bhajans.isEmpty()) 0 else currentIndex.coerceIn(0, bhajans.lastIndex)
     val currentTrack = bhajans.getOrNull(safeIndex)
 
-    fun startTrack(track: BhajanEntity) {
+    fun startTrack(track: BhajanTrack) {
         stopAllPlayback()
         progressFraction = 0f
-        durationSec = track.durationSeconds.coerceAtLeast(10)
+        durationSec = track.durationSeconds.toInt().coerceAtLeast(10)
         if (track.audioUri.isNotBlank()) {
             try {
                 val mp = MediaPlayer().apply {
@@ -366,7 +366,7 @@ fun BhaktiScreen(
                             )
                         }
                         Text(
-                            text = formatDuration(track.durationSeconds),
+                            text = formatDuration(track.durationSeconds.toInt()),
                             fontFamily = NunitoFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,
@@ -427,7 +427,7 @@ private fun BhaktiEmptyStateCard() {
 
 @Composable
 private fun BhaktiPlayerCard(
-    track: BhajanEntity,
+    track: BhajanTrack,
     showHindi: Boolean,
     isPlaying: Boolean,
     progressFraction: Float,

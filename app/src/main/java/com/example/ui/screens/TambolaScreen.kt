@@ -49,7 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.local.TambolaTermEntity
+import com.example.data.firebase.TambolaTerm
 import com.example.ui.TambolaPrize
 import com.example.ui.TambolaUiState
 import com.example.ui.components.SacredCard
@@ -74,14 +74,14 @@ import com.example.ui.theme.WarmBorder
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TambolaScreen(
-    ticket: List<TambolaTermEntity>,
-    allTerms: List<TambolaTermEntity>,
+    ticket: List<TambolaTerm>,
+    allTerms: List<TambolaTerm>,
     state: TambolaUiState,
     showHindi: Boolean,
     onNextCall: () -> Unit,
     onToggleAuto: () -> Unit,
     onToggleVoice: () -> Unit,
-    onTapCell: (TambolaTermEntity) -> Unit,
+    onTapCell: (TambolaTerm) -> Unit,
     onResetGame: () -> Unit,
     modifier: Modifier = Modifier
 ) {

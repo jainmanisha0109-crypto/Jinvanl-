@@ -67,7 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.local.JapMalaPrefs
+import com.example.data.firebase.JapMalaProgress
 import com.example.data.local.SeedData
 import com.example.ui.components.SacredTitlePill
 import com.example.ui.components.SaffronGradientBrush
@@ -93,7 +93,7 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JapMalaScreen(
-    prefs: JapMalaPrefs,
+    prefs: JapMalaProgress,
     onBeadTap: () -> Unit,
     onToggleSound: () -> Unit,
     onToggleVibrate: () -> Unit,
@@ -106,7 +106,8 @@ fun JapMalaScreen(
     var tapPulseTick by remember { mutableIntStateOf(0) }
     var malaCompletedBanner by remember { mutableStateOf(false) }
 
-    val selectedMantra = SeedData.mantras[prefs.selectedMantraIndex.coerceIn(0, SeedData.mantras.lastIndex)]
+    val selectedMantraIdx = prefs.selectedMantraIndex.toInt().coerceIn(0, SeedData.mantras.lastIndex)
+    val selectedMantra = SeedData.mantras[selectedMantraIdx]
 
     LaunchedEffect(malaCompletedBanner) {
         if (malaCompletedBanner) {
@@ -150,7 +151,7 @@ fun JapMalaScreen(
         ) {
             val outerSize = min(maxWidth - 16.dp, 316.dp)
             val beadSize = outerSize - 46.dp
-            val progress = prefs.beadCount / 108f
+            val progress = prefs.beadCount.toFloat() / 108f
 
             Box(
                 modifier = Modifier.size(outerSize),
@@ -217,7 +218,7 @@ fun JapMalaScreen(
                             indication = null,
                             onClick = {
                                 tapPulseTick++
-                                if (prefs.beadCount + 1 >= 108) {
+                                if (prefs.beadCount + 1L >= 108L) {
                                     malaCompletedBanner = true
                                 }
                                 onBeadTap()
@@ -357,7 +358,7 @@ fun JapMalaScreen(
                     color = InkPrimary
                 )
                 SeedData.mantras.forEachIndexed { index, option ->
-                    val isSelected = index == prefs.selectedMantraIndex
+                    val isSelected = index == selectedMantraIdx
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = if (isSelected) SoftSaffronTile else CardWhite,

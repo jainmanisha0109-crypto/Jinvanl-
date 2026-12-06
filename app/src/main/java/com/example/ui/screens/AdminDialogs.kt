@@ -29,12 +29,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.data.local.BhajanEntity
-import com.example.data.local.PathshalaLessonEntity
-import com.example.data.local.QuizQuestionEntity
-import com.example.data.local.ReelEntity
-import com.example.data.local.SuvicharEntity
-import com.example.data.local.TambolaTermEntity
+import com.example.data.firebase.BhajanTrack
+import com.example.data.firebase.PathshalaLesson
+import com.example.data.firebase.QuizQuestion
+import com.example.data.firebase.SpiritualReel
+import com.example.data.firebase.SuvicharItem
+import com.example.data.firebase.TambolaTerm
 import com.example.ui.theme.CardWhite
 import com.example.ui.theme.CormorantGaramondFamily
 import com.example.ui.theme.InkMuted
@@ -44,9 +44,9 @@ import com.example.ui.theme.SaffronPrimary
 
 @Composable
 fun SuvicharEditDialog(
-    initial: SuvicharEntity?,
+    initial: SuvicharItem?,
     onDismiss: () -> Unit,
-    onSave: (SuvicharEntity) -> Unit
+    onSave: (SuvicharItem) -> Unit
 ) {
     var hindi by remember { mutableStateOf(initial?.hindiText.orEmpty()) }
     var english by remember { mutableStateOf(initial?.englishText.orEmpty()) }
@@ -78,7 +78,7 @@ fun SuvicharEditDialog(
                 onClick = {
                     if (english.isNotBlank() || hindi.isNotBlank()) {
                         onSave(
-                            (initial ?: SuvicharEntity(hindiText = "", englishText = "", author = "")).copy(
+                            (initial ?: SuvicharItem()).copy(
                                 hindiText = hindi.trim(),
                                 englishText = english.trim(),
                                 author = author.trim().ifBlank { "Jain Wisdom" }
@@ -100,9 +100,9 @@ fun SuvicharEditDialog(
 
 @Composable
 fun LessonEditDialog(
-    initial: PathshalaLessonEntity?,
+    initial: PathshalaLesson?,
     onDismiss: () -> Unit,
-    onSave: (PathshalaLessonEntity) -> Unit
+    onSave: (PathshalaLesson) -> Unit
 ) {
     var category by remember { mutableStateOf(initial?.category ?: "Tattva") }
     var titleEn by remember { mutableStateOf(initial?.titleEn.orEmpty()) }
@@ -140,9 +140,7 @@ fun LessonEditDialog(
                 onClick = {
                     if (titleEn.isNotBlank() && content.isNotBlank()) {
                         onSave(
-                            (initial ?: PathshalaLessonEntity(
-                                category = "Tattva", titleEn = "", titleHi = "", shloka = "", summary = "", content = ""
-                            )).copy(
+                            (initial ?: PathshalaLesson()).copy(
                                 category = category.trim().ifBlank { "Tattva" },
                                 titleEn = titleEn.trim(),
                                 titleHi = titleHi.trim(),
@@ -163,9 +161,9 @@ fun LessonEditDialog(
 
 @Composable
 fun BhajanEditDialog(
-    initial: BhajanEntity?,
+    initial: BhajanTrack?,
     onDismiss: () -> Unit,
-    onSave: (BhajanEntity) -> Unit
+    onSave: (BhajanTrack) -> Unit
 ) {
     val context = LocalContext.current
     var title by remember { mutableStateOf(initial?.title.orEmpty()) }
@@ -224,9 +222,7 @@ fun BhajanEditDialog(
                 onClick = {
                     if (title.isNotBlank()) {
                         onSave(
-                            (initial ?: BhajanEntity(
-                                title = "", titleHi = "", artist = "", durationSeconds = 90, lyricsHi = "", lyricsEn = ""
-                            )).copy(
+                            (initial ?: BhajanTrack(durationSeconds = 90L)).copy(
                                 title = title.trim(),
                                 titleHi = titleHi.trim(),
                                 artist = artist.trim().ifBlank { "Sacred Jin Vani" },
@@ -247,9 +243,9 @@ fun BhajanEditDialog(
 
 @Composable
 fun ReelEditDialog(
-    initial: ReelEntity?,
+    initial: SpiritualReel?,
     onDismiss: () -> Unit,
-    onSave: (ReelEntity) -> Unit
+    onSave: (SpiritualReel) -> Unit
 ) {
     var title by remember { mutableStateOf(initial?.title.orEmpty()) }
     var titleHi by remember { mutableStateOf(initial?.titleHi.orEmpty()) }
@@ -304,9 +300,7 @@ fun ReelEditDialog(
                 onClick = {
                     if (title.isNotBlank()) {
                         onSave(
-                            (initial ?: ReelEntity(
-                                title = "", titleHi = "", subtitle = "", caption = ""
-                            )).copy(
+                            (initial ?: SpiritualReel()).copy(
                                 title = title.trim(),
                                 titleHi = titleHi.trim(),
                                 subtitle = subtitle.trim().ifBlank { "Jain Reflection" },
@@ -326,9 +320,9 @@ fun ReelEditDialog(
 
 @Composable
 fun QuizEditDialog(
-    initial: QuizQuestionEntity?,
+    initial: QuizQuestion?,
     onDismiss: () -> Unit,
-    onSave: (QuizQuestionEntity) -> Unit
+    onSave: (QuizQuestion) -> Unit
 ) {
     var qEn by remember { mutableStateOf(initial?.questionEn.orEmpty()) }
     var qHi by remember { mutableStateOf(initial?.questionHi.orEmpty()) }
@@ -336,7 +330,7 @@ fun QuizEditDialog(
     var b by remember { mutableStateOf(initial?.optionB.orEmpty()) }
     var c by remember { mutableStateOf(initial?.optionC.orEmpty()) }
     var d by remember { mutableStateOf(initial?.optionD.orEmpty()) }
-    var correctIdx by remember { mutableIntStateOf(initial?.correctIndex ?: 0) }
+    var correctIdx by remember { mutableIntStateOf(initial?.correctIndex?.toInt() ?: 0) }
     var explanation by remember { mutableStateOf(initial?.explanation.orEmpty()) }
 
     AlertDialog(
@@ -383,16 +377,14 @@ fun QuizEditDialog(
                 onClick = {
                     if (qEn.isNotBlank() && a.isNotBlank() && b.isNotBlank()) {
                         onSave(
-                            (initial ?: QuizQuestionEntity(
-                                questionEn = "", questionHi = "", optionA = "", optionB = "", optionC = "", optionD = "", correctIndex = 0, explanation = ""
-                            )).copy(
+                            (initial ?: QuizQuestion()).copy(
                                 questionEn = qEn.trim(),
                                 questionHi = qHi.trim(),
                                 optionA = a.trim(),
                                 optionB = b.trim(),
                                 optionC = c.trim(),
                                 optionD = d.trim(),
-                                correctIndex = correctIdx,
+                                correctIndex = correctIdx.toLong(),
                                 explanation = explanation.trim()
                             )
                         )
@@ -408,9 +400,9 @@ fun QuizEditDialog(
 
 @Composable
 fun TambolaTermEditDialog(
-    initial: TambolaTermEntity?,
+    initial: TambolaTerm?,
     onDismiss: () -> Unit,
-    onSave: (TambolaTermEntity) -> Unit
+    onSave: (TambolaTerm) -> Unit
 ) {
     var term by remember { mutableStateOf(initial?.term.orEmpty()) }
     var termHi by remember { mutableStateOf(initial?.termHi.orEmpty()) }
@@ -439,7 +431,7 @@ fun TambolaTermEditDialog(
                 onClick = {
                     if (term.isNotBlank()) {
                         onSave(
-                            (initial ?: TambolaTermEntity(term = "", termHi = "", meaning = "")).copy(
+                            (initial ?: TambolaTerm()).copy(
                                 term = term.trim(),
                                 termHi = termHi.trim(),
                                 meaning = meaning.trim()

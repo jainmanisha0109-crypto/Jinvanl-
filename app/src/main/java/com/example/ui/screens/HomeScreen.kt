@@ -61,7 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.local.SuvicharEntity
+import com.example.data.firebase.SuvicharItem
 import com.example.ui.components.MainTab
 import com.example.ui.components.SacredCard
 import com.example.ui.components.SaffronGradientBrush
@@ -100,11 +100,11 @@ private data class QuickAccessItem(
 
 @Composable
 fun HomeScreen(
-    dailySuvichar: SuvicharEntity?,
+    dailySuvichar: SuvicharItem?,
     showHindi: Boolean,
     isSpeakingSuvichar: Boolean,
-    onShareSuvichar: (SuvicharEntity) -> Unit,
-    onListenSuvichar: (SuvicharEntity) -> Unit,
+    onShareSuvichar: (SuvicharItem) -> Unit,
+    onListenSuvichar: (SuvicharItem) -> Unit,
     onNavigateTab: (MainTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -134,7 +134,7 @@ fun HomeScreen(
     ) {
         item {
             DailySuvicharHeroCard(
-                suvichar = dailySuvichar ?: SuvicharEntity(
+                suvichar = dailySuvichar ?: SuvicharItem(
                     hindiText = "अहिंसा सबसे बड़ा धर्म है",
                     englishText = "Non-violence is the highest religion.",
                     author = "Bhagwan Mahavira"
@@ -188,11 +188,11 @@ fun HomeScreen(
 
 @Composable
 private fun DailySuvicharHeroCard(
-    suvichar: SuvicharEntity,
+    suvichar: SuvicharItem,
     showHindi: Boolean,
     isSpeaking: Boolean,
-    onShare: (SuvicharEntity) -> Unit,
-    onListen: (SuvicharEntity) -> Unit
+    onShare: (SuvicharItem) -> Unit,
+    onListen: (SuvicharItem) -> Unit
 ) {
     val pulseTransition = rememberInfiniteTransition(label = "live_dot")
     val dotAlpha by pulseTransition.animateFloat(

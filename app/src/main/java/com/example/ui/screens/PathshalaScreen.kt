@@ -54,7 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.local.PathshalaLessonEntity
+import com.example.data.firebase.PathshalaLesson
 import com.example.data.local.SeedData
 import com.example.ui.components.SacredCard
 import com.example.ui.components.SacredTitlePill
@@ -75,17 +75,18 @@ import com.example.ui.theme.WarmBorder
 
 @Composable
 fun PathshalaScreen(
-    lessons: List<PathshalaLessonEntity>,
+    lessons: List<PathshalaLesson>,
+    bookmarkedLessonIds: Set<String>,
     showHindi: Boolean,
     isSpeaking: Boolean,
-    onToggleBookmark: (PathshalaLessonEntity) -> Unit,
-    onListenLesson: (PathshalaLessonEntity) -> Unit,
-    onShareLesson: (PathshalaLessonEntity) -> Unit,
+    onToggleBookmark: (PathshalaLesson) -> Unit,
+    onListenLesson: (PathshalaLesson) -> Unit,
+    onShareLesson: (PathshalaLesson) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedCategory by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
-    var openedLessonId by remember { mutableStateOf<Int?>(null) }
+    var openedLessonId by remember { mutableStateOf<String?>(null) }
 
     val openedLesson = lessons.firstOrNull { it.id == openedLessonId }
 
@@ -93,6 +94,7 @@ fun PathshalaScreen(
         BackHandler { openedLessonId = null }
         LessonDetailView(
             lesson = openedLesson,
+            isBookmarked = openedLesson.id in bookmarkedLessonIds,
             showHindi = showHindi,
             isSpeaking = isSpeaking,
             onBack = { openedLessonId = null },
@@ -241,6 +243,7 @@ fun PathshalaScreen(
             items(filtered, key = { it.id }) { lesson ->
                 LessonSummaryCard(
                     lesson = lesson,
+                    isBookmarked = lesson.id in bookmarkedLessonIds,
                     showHindi = showHindi,
                     onClick = { openedLessonId = lesson.id },
                     onToggleBookmark = { onToggleBookmark(lesson) }
@@ -254,7 +257,8 @@ fun PathshalaScreen(
 
 @Composable
 private fun LessonSummaryCard(
-    lesson: PathshalaLessonEntity,
+    lesson: PathshalaLesson,
+    isBookmarked: Boolean,
     showHindi: Boolean,
     onClick: () -> Unit,
     onToggleBookmark: () -> Unit
@@ -313,9 +317,9 @@ private fun LessonSummaryCard(
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
-                            imageVector = if (lesson.isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                            imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
                             contentDescription = "Bookmark",
-                            tint = if (lesson.isBookmarked) SaffronPrimary else InkMuted,
+                            tint = if (isBookmarked) SaffronPrimary else InkMuted,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -356,7 +360,8 @@ private fun LessonSummaryCard(
 
 @Composable
 private fun LessonDetailView(
-    lesson: PathshalaLessonEntity,
+    lesson: PathshalaLesson,
+    isBookmarked: Boolean,
     showHindi: Boolean,
     isSpeaking: Boolean,
     onBack: () -> Unit,
@@ -439,9 +444,9 @@ private fun LessonDetailView(
                 ) {
                     IconButton(onClick = onToggleBookmark) {
                         Icon(
-                            imageVector = if (lesson.isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                            imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
                             contentDescription = "Bookmark",
-                            tint = if (lesson.isBookmarked) SaffronPrimary else InkPrimary,
+                            tint = if (isBookmarked) SaffronPrimary else InkPrimary,
                             modifier = Modifier.size(19.dp)
                         )
                     }

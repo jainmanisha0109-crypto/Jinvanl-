@@ -17,18 +17,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AdminPanelSettings
-import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -36,23 +37,19 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.AppSettingsPrefs
 import com.example.ui.components.SacredCard
 import com.example.ui.components.SaffronGradientBrush
+import com.example.ui.theme.AuspiciousGreen
+import com.example.ui.theme.AuspiciousGreenBg
 import com.example.ui.theme.CardWhite
 import com.example.ui.theme.CormorantGaramondFamily
 import com.example.ui.theme.InauspiciousRed
@@ -61,6 +58,7 @@ import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.NunitoFamily
 import com.example.ui.theme.SaffronPrimary
+import com.example.ui.theme.SoftCreamTile
 import com.example.ui.theme.SoftSaffronTile
 import com.example.ui.theme.WarmBorder
 import java.util.Locale
@@ -68,16 +66,17 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     prefs: AppSettingsPrefs,
+    userDisplayName: String,
+    userEmail: String,
+    isAdmin: Boolean,
     onBack: () -> Unit,
     onToggleShowHindi: (Boolean) -> Unit,
     onChangeTtsRate: (Float) -> Unit,
     onOpenAdminDashboard: () -> Unit,
+    onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
-
-    var pinInput by remember { mutableStateOf("") }
-    var pinError by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = modifier
@@ -103,7 +102,7 @@ fun SettingsScreen(
                 }
             }
             Text(
-                text = "Settings & Admin",
+                text = "Settings & Account",
                 fontFamily = CormorantGaramondFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 27.sp,
@@ -111,6 +110,103 @@ fun SettingsScreen(
             )
         }
 
+        // Google Account & Cloud Sync Card
+        SacredCard(modifier = Modifier.testTag("account_card")) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(SaffronGradientBrush),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountCircle,
+                            contentDescription = "Google account",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = userDisplayName.ifBlank { "Devotee Account" },
+                            fontFamily = CormorantGaramondFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 22.sp,
+                            color = InkPrimary
+                        )
+                        if (userEmail.isNotBlank()) {
+                            Text(
+                                text = userEmail,
+                                fontFamily = NunitoFamily,
+                                fontSize = 13.sp,
+                                color = InkSecondary
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (isAdmin) SoftSaffronTile else AuspiciousGreenBg
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isAdmin) Icons.Rounded.VerifiedUser else Icons.Rounded.CloudDone,
+                                contentDescription = null,
+                                tint = if (isAdmin) SaffronPrimary else AuspiciousGreen,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = if (isAdmin) "Admin" else "Synced",
+                                fontFamily = NunitoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                color = if (isAdmin) SaffronPrimary else AuspiciousGreen
+                            )
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onSignOut,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, InauspiciousRed.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("sign_out_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Logout,
+                            contentDescription = "Sign Out",
+                            tint = InauspiciousRed,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Sign Out",
+                            fontFamily = NunitoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp,
+                            color = InauspiciousRed
+                        )
+                    }
+                }
+            }
+        }
+
+        // Display & Voice Preferences
         SacredCard {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(
@@ -207,8 +303,8 @@ fun SettingsScreen(
             }
         }
 
-        // Admin Dashboard Unlock Card
-        SacredCard(modifier = Modifier.testTag("admin_unlock_card")) {
+        // Cloud Admin Dashboard Access Card (Firebase RBAC)
+        SacredCard(modifier = Modifier.testTag("admin_access_card")) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -230,14 +326,14 @@ fun SettingsScreen(
                     }
                     Column {
                         Text(
-                            text = "Admin Dashboard",
+                            text = "Cloud Admin Dashboard",
                             fontFamily = CormorantGaramondFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 23.sp,
                             color = InkPrimary
                         )
                         Text(
-                            text = "Manage Suvichar, Pathshala, Bhakti, Reels, Quiz & Tambola",
+                            text = "Publish Suvichar, Pathshala, Bhakti, Reels, Quiz & Tambola",
                             fontFamily = NunitoFamily,
                             fontSize = 12.5.sp,
                             color = InkSecondary
@@ -245,69 +341,49 @@ fun SettingsScreen(
                     }
                 }
 
-                OutlinedTextField(
-                    value = pinInput,
-                    onValueChange = {
-                        pinInput = it.take(8)
-                        pinError = null
-                    },
-                    label = { Text("Admin PIN", fontFamily = NunitoFamily) },
-                    placeholder = { Text("Enter PIN (default 1080)", fontFamily = NunitoFamily) },
-                    leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null, tint = SaffronPrimary) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = SaffronPrimary,
-                        unfocusedBorderColor = WarmBorder
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("admin_pin_input")
-                )
-
-                if (pinError != null) {
+                if (isAdmin) {
                     Text(
-                        text = pinError!!,
+                        text = "Your Google account has verified Cloud Admin privileges.",
                         fontFamily = NunitoFamily,
-                        fontSize = 12.5.sp,
-                        color = InauspiciousRed
+                        fontSize = 13.sp,
+                        color = AuspiciousGreen,
+                        fontWeight = FontWeight.SemiBold
                     )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(SaffronGradientBrush)
+                            .clickable(onClick = onOpenAdminDashboard)
+                            .testTag("open_admin_dashboard_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Open Admin Dashboard",
+                            fontFamily = NunitoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = Color.White
+                        )
+                    }
                 } else {
-                    Text(
-                        text = "Stored locally on device · Default admin PIN: 1080",
-                        fontFamily = NunitoFamily,
-                        fontSize = 12.sp,
-                        color = InkMuted
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(SaffronGradientBrush)
-                        .clickable {
-                            if (pinInput.trim() == prefs.adminPin) {
-                                pinInput = ""
-                                pinError = null
-                                onOpenAdminDashboard()
-                            } else {
-                                pinError = "Incorrect PIN. Try 1080 or your updated admin PIN."
-                            }
-                        }
-                        .testTag("admin_unlock_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Unlock Admin Dashboard",
-                        fontFamily = NunitoFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = Color.White
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = SoftCreamTile,
+                        border = BorderStroke(1.dp, WarmBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Admin editing is protected by Firebase security rules and reserved for authorized Pathshala administrators. Your personal Jap Mala counts, quiz streaks, bookmarks, and likes sync automatically.",
+                            fontFamily = NunitoFamily,
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
+                            color = InkMuted,
+                            modifier = Modifier.padding(14.dp)
+                        )
+                    }
                 }
             }
         }

@@ -26,23 +26,32 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.data.local.JinVaniDatabase
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.firebase.authStateFlow
+import com.example.data.firebase.signOutFromFirebase
 import com.example.data.local.PreferencesManager
 import com.example.data.repository.JinVaniRepository
 import com.example.ui.JinVaniViewModel
@@ -50,6 +59,7 @@ import com.example.ui.components.JinVaniBottomBar
 import com.example.ui.components.JinVaniTopBar
 import com.example.ui.components.MainTab
 import com.example.ui.screens.AdminDashboardScreen
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.BhaktiScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.JapMalaScreen
@@ -64,8 +74,11 @@ import com.example.ui.theme.InkMuted
 import com.example.ui.theme.JinVaniTheme
 import com.example.ui.theme.NunitoFamily
 import com.example.ui.theme.SaffronPrimary
-import com.example.ui.theme.SoftSaffronTile
 import com.example.util.DevotionalFeedback
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
 
 private enum class OverlayRoute {
     NONE, SETTINGS, ADMIN
@@ -85,21 +98,59 @@ class MainActivity : ComponentActivity() {
             )
         )
 
-        val db = JinVaniDatabase.getInstance(applicationContext)
+        val databaseId = getString(R.string.firestore_database_id)
+        val firestore = FirebaseFirestore.getInstance(databaseId)
         val prefs = PreferencesManager(applicationContext)
-        val repository = JinVaniRepository(db.jinVaniDao(), prefs)
+        val repository = JinVaniRepository(db = firestore, prefs = prefs)
 
         setContent {
             JinVaniTheme {
-                val vm: JinVaniViewModel = viewModel(
-                    factory = JinVaniViewModel.Factory(repository)
-                )
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                val credentialManager = remember(context) { CredentialManager.create(context) }
+                val authFlow = remember { Firebase.auth.authStateFlow() }
+                val currentUser by authFlow.collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+
                 val feedback = remember { DevotionalFeedback(applicationContext) }
                 DisposableEffect(Unit) {
                     onDispose { feedback.release() }
                 }
 
-                JinVaniApp(viewModel = vm, feedback = feedback)
+                val user = currentUser
+                if (user == null) {
+                    AuthScreen(
+                        onAuthSuccess = {
+                            // authStateFlow automatically transitions to the authenticated app
+                        }
+                    )
+                } else {
+                    key(user.uid) {
+                        val vm: JinVaniViewModel = viewModel(
+                            key = user.uid,
+                            factory = viewModelFactory {
+                                initializer {
+                                    JinVaniViewModel(
+                                        repository = repository,
+                                        currentUserId = user.uid
+                                    )
+                                }
+                            }
+                        )
+                        JinVaniApp(
+                            currentUser = user,
+                            viewModel = vm,
+                            feedback = feedback,
+                            onSignOut = {
+                                feedback.stopSpeaking()
+                                vm.stopTambolaAuto()
+                                signOutFromFirebase(
+                                    credentialManager = credentialManager,
+                                    scope = scope
+                                )
+                            }
+                        )
+                    }
+                }
             }
         }
     }
@@ -107,11 +158,14 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun JinVaniApp(
+    currentUser: FirebaseUser,
     viewModel: JinVaniViewModel,
-    feedback: DevotionalFeedback
+    feedback: DevotionalFeedback,
+    onSignOut: () -> Unit
 ) {
     var currentTab by remember { mutableStateOf(MainTab.HOME) }
     var overlayRoute by remember { mutableStateOf(OverlayRoute.NONE) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val dailySuvichar by viewModel.dailySuvichar.collectAsStateWithLifecycle()
     val suvicharList by viewModel.suvicharList.collectAsStateWithLifecycle()
@@ -123,8 +177,13 @@ private fun JinVaniApp(
     val tambolaAllTerms by viewModel.tambolaTermsList.collectAsStateWithLifecycle()
     val dailyTambolaTicket by viewModel.dailyTambolaTicket.collectAsStateWithLifecycle()
 
-    val japMalaPrefs by viewModel.japMalaPrefs.collectAsStateWithLifecycle()
-    val quizPrefs by viewModel.quizPrefs.collectAsStateWithLifecycle()
+    val japMalaProgress by viewModel.japMalaProgress.collectAsStateWithLifecycle()
+    val quizStats by viewModel.quizStats.collectAsStateWithLifecycle()
+    val bookmarkedLessonIds by viewModel.bookmarkedLessonIds.collectAsStateWithLifecycle()
+    val likedReelIds by viewModel.likedReelIds.collectAsStateWithLifecycle()
+    val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
+    val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
+
     val appSettings by viewModel.appSettingsPrefs.collectAsStateWithLifecycle()
     val quizSession by viewModel.quizSession.collectAsStateWithLifecycle()
     val tambolaState by viewModel.tambolaState.collectAsStateWithLifecycle()
@@ -134,6 +193,14 @@ private fun JinVaniApp(
 
     LaunchedEffect(appSettings.ttsSpeechRate) {
         feedback.updateSpeechRate(appSettings.ttsSpeechRate)
+    }
+
+    LaunchedEffect(statusBanner) {
+        val msg = statusBanner
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearStatusBanner()
+        }
     }
 
     // Return to Home on system back from non-home tabs
@@ -155,6 +222,7 @@ private fun JinVaniApp(
         Scaffold(
             containerColor = CreamBackground,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 JinVaniTopBar(
                     onBrandClick = {
@@ -253,10 +321,16 @@ private fun JinVaniApp(
                         when (overlay) {
                             OverlayRoute.SETTINGS -> SettingsScreen(
                                 prefs = appSettings,
+                                userDisplayName = currentUser.displayName.orEmpty(),
+                                userEmail = currentUser.email.orEmpty(),
+                                isAdmin = isAdmin,
                                 onBack = { overlayRoute = OverlayRoute.NONE },
                                 onToggleShowHindi = viewModel::setShowHindi,
                                 onChangeTtsRate = viewModel::setTtsRate,
-                                onOpenAdminDashboard = { overlayRoute = OverlayRoute.ADMIN }
+                                onOpenAdminDashboard = {
+                                    if (isAdmin) overlayRoute = OverlayRoute.ADMIN
+                                },
+                                onSignOut = onSignOut
                             )
 
                             OverlayRoute.ADMIN -> AdminDashboardScreen(
@@ -267,6 +341,7 @@ private fun JinVaniApp(
                                 quizList = quizAllList,
                                 tambolaList = tambolaAllTerms,
                                 onBack = { overlayRoute = OverlayRoute.SETTINGS },
+                                onSeedCloud = viewModel::seedCloudDatabase,
                                 onSaveSuvichar = viewModel::saveSuvichar,
                                 onDeleteSuvichar = viewModel::deleteSuvichar,
                                 onSaveLesson = viewModel::saveLesson,
@@ -307,13 +382,13 @@ private fun JinVaniApp(
                                 )
 
                                 MainTab.JAP_MALA -> JapMalaScreen(
-                                    prefs = japMalaPrefs,
+                                    prefs = japMalaProgress,
                                     onBeadTap = {
                                         viewModel.onBeadTapped { completedMala ->
-                                            if (japMalaPrefs.soundEnabled) {
+                                            if (japMalaProgress.soundEnabled) {
                                                 feedback.playBeadTick(completedMala)
                                             }
-                                            if (japMalaPrefs.vibrateEnabled) {
+                                            if (japMalaProgress.vibrateEnabled) {
                                                 feedback.vibrateBead(completedMala)
                                             }
                                         }
@@ -326,6 +401,7 @@ private fun JinVaniApp(
 
                                 MainTab.PATHSHALA -> PathshalaScreen(
                                     lessons = lessonsList,
+                                    bookmarkedLessonIds = bookmarkedLessonIds,
                                     showHindi = appSettings.showHindi,
                                     isSpeaking = isSpeaking && (activeSpeechTag?.startsWith("lesson_") == true),
                                     onToggleBookmark = viewModel::toggleBookmarkLesson,
@@ -352,6 +428,7 @@ private fun JinVaniApp(
 
                                 MainTab.REELS -> ReelsScreen(
                                     reels = reelsList,
+                                    likedReelIds = likedReelIds,
                                     showHindi = appSettings.showHindi,
                                     activeSpeechTag = activeSpeechTag,
                                     onToggleLike = viewModel::toggleLikeReel,
@@ -373,7 +450,7 @@ private fun JinVaniApp(
                                 MainTab.QUIZ -> QuizScreen(
                                     questions = dailyQuizList,
                                     session = quizSession,
-                                    quizPrefs = quizPrefs,
+                                    quizPrefs = quizStats,
                                     showHindi = appSettings.showHindi,
                                     onSelectOption = viewModel::selectQuizOption,
                                     onNextQuestion = viewModel::nextQuizQuestion,
