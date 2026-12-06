@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">Jin Vani Pathshala</string>
+    <string name="app_name_hindi">जिन वाणी पाठशाला</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_jap_mala">Jap Mala</string>
+    <string name="tab_pathshala">Pathshala</string>
+    <string name="tab_bhakti">Bhakti</string>
+    <string name="tab_reels">Reels</string>
+    <string name="tab_quiz">Quiz</string>
+    <string name="tab_tambola">Tambola</string>
+    <string name="settings_label">Settings</string>
+    <string name="daily_suvichar">DAILY SUVICHAR</string>
+    <string name="share">Share</string>
+    <string name="listen">Listen</string>
+    <string name="stop">Stop</string>
+    <string name="todays_panchang">Today\'s Panchang</string>
+    <string name="quick_access">Quick Access</string>
+    <string name="explore_practice">Explore your practice</string>
+    <string name="of_108">OF 108</string>
+    <string name="malas_completed">Malas completed:</string>
+    <string name="sound">Sound</string>
+    <string name="vibrate">Vibrate</string>
+    <string name="reset">Reset</string>
+    <string name="jap_mala_helper">Tap the bead to count each recitation. Complete 108 counts to finish one mala.</string>
+    <string name="bhakti_title">Bhakti &amp; Bhajan</string>
+    <string name="bhakti_subtitle">Immerse in sacred Jain devotional recitations</string>
+    <string name="no_bhajans_title">No bhajans added yet</string>
+    <string name="no_bhajans_subtitle">Admin can upload audio tracks from the Admin Dashboard</string>
+    <string name="tambola_title">Jain Tambola</string>
+    <string name="tambola_subtitle">Daily rotating ticket — match Jain concepts to win!</string>
+    <string name="tambola_press_begin">Press \"Next Call\" to begin</string>
+    <string name="next_call">Next Call</string>
+    <string name="auto">Auto</string>
+    <string name="your_daily_ticket">Your Daily Ticket</string>
+</resources>
